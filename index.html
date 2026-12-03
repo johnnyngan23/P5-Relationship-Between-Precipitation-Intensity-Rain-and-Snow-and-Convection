@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>5A8 雨勢及雪勢與對流關係 — 科學探究互動學習</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <!-- Three.js (UMD build so it works on both http:// and local file://) -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"
+          onerror="this.onerror=null;this.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';"></script>
+</head>
+<body class="mode-rain">
+
+  <!-- ==================== 1. 學生登入畫面 ==================== -->
+  <div id="login-screen" class="login-overlay">
+    <div class="login-backdrop-decor"></div>
+    <div class="login-card">
+      <div class="login-header">
+        <div class="login-badge">小學科學科 · 5A 第8課</div>
+        <h1>雨勢及雪勢與對流關係</h1>
+        <p class="login-subtitle">互動探究實驗室 — 請選擇班別與學號登入</p>
+      </div>
+
+      <div class="login-body">
+        <div class="login-section">
+          <label class="login-label">1. 選擇班別</label>
+          <div class="class-selector" id="class-selector">
+            <button type="button" class="class-btn active" data-class="5K">5K 班</button>
+            <button type="button" class="class-btn" data-class="5C">5C 班</button>
+          </div>
+        </div>
+
+        <div class="login-section">
+          <label class="login-label" for="student-no-input">2. 選擇或輸入學號（1–35）</label>
+          <div class="student-no-row">
+            <input type="number" id="student-no-input" min="1" max="35" placeholder="例如：12" inputmode="numeric" />
+            <span class="student-no-suffix">號</span>
+          </div>
+          <div class="quick-no-grid" id="quick-no-grid" aria-label="快速選擇學號"></div>
+        </div>
+      </div>
+
+      <div id="login-error" class="login-error hidden"></div>
+
+      <div class="login-footer">
+        <button type="button" id="btn-start-lab" class="btn-primary btn-large">
+          🚀 開始探究實驗
+        </button>
+        <button type="button" id="btn-login-teacher" class="btn-ghost-teacher">
+          👨‍🏫 教師後台登入
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 2. 主實驗室介面（iPad 橫向最佳化） ==================== -->
+  <div id="app-shell" class="app-shell hidden">
+
+    <!-- 3D 宏觀場景全螢幕背景 -->
+    <div id="scene-container" class="scene-container">
+      <canvas id="scene-canvas"></canvas>
+    </div>
+
+    <!-- 頂部導覽列 -->
+    <header class="top-bar">
+      <div class="top-left">
+        <div class="app-logo">
+          <span class="logo-icon" id="logo-weather-icon">🌧️</span>
+          <div>
+            <div class="logo-title">雨勢及雪勢與對流關係</div>
+            <div class="logo-sub">5A8 科學探究模擬</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="top-right">
+        <button type="button" id="btn-open-charts" class="top-action-btn btn-charts">
+          <span>📊 觀測圖表與紀錄</span>
+          <span id="record-count-badge" class="count-badge">0</span>
+        </button>
+
+        <button type="button" id="btn-student-badge" class="student-pill" title="點擊切換學生">
+          <span class="student-dot"></span>
+          <span id="student-badge-text">5K · 1號</span>
+          <span class="switch-hint">切換</span>
+        </button>
+
+        <button type="button" id="btn-open-teacher" class="top-action-btn btn-teacher-nav">
+          👨‍🏫 教師後台
+        </button>
+      </div>
+    </header>
+
+    <!-- 左側精簡控制面板 -->
+    <aside class="control-panel">
+      <!-- 高空溫度模式切換 -->
+      <div class="panel-card">
+        <div class="card-label">高空溫度模式</div>
+        <div class="temp-toggle" role="group" aria-label="高空溫度模式">
+          <button type="button" id="btn-mode-rain" class="temp-btn active" data-mode="rain">
+            <span class="temp-emoji">🌧️</span>
+            <span class="temp-main">16°C</span>
+            <span class="temp-sub">降雨模式</span>
+          </button>
+          <button type="button" id="btn-mode-snow" class="temp-btn" data-mode="snow">
+            <span class="temp-emoji">❄️</span>
+            <span class="temp-main">-6°C</span>
+            <span class="temp-sub">降雪模式</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 對流強度調整 (1-10級) -->
+      <div class="panel-card">
+        <div class="convection-header">
+          <span class="card-label">對流強度</span>
+          <div class="level-badge-wrap">
+            <span id="convection-level-val" class="level-num">5</span>
+            <span class="level-unit">級</span>
+            <span id="convection-desc" class="level-tag">中等對流</span>
+          </div>
+        </div>
+
+        <div class="slider-row">
+          <button type="button" id="btn-level-minus" class="step-btn" aria-label="減少對流強度">−</button>
+          <input type="range" id="convection-slider" min="1" max="10" step="1" value="5" />
+          <button type="button" id="btn-level-plus" class="step-btn" aria-label="增加對流強度">+</button>
+        </div>
+        <div class="slider-ticks">
+          <span>1 弱</span>
+          <span>5 中</span>
+          <span>10 強</span>
+        </div>
+      </div>
+
+      <!-- 即時觀測數據顯示 -->
+      <div class="panel-card metrics-card">
+        <div class="metrics-header">
+          <span class="card-label">即時觀測數據</span>
+          <span id="intensity-pill" class="intensity-pill">中雨</span>
+        </div>
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <div class="metric-title">空中碰撞合併頻率</div>
+            <div class="metric-value">
+              <span id="metric-freq">48</span>
+              <span class="metric-unit">次/分</span>
+            </div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title" id="metric-size-label">雨點直徑</div>
+            <div class="metric-value">
+              <span id="metric-diameter">2.5</span>
+              <span class="metric-unit">mm</span>
+            </div>
+          </div>
+        </div>
+
+        <button type="button" id="btn-record-data" class="btn-record">
+          📝 記錄此級別數據
+        </button>
+
+        <!-- 1-10 級已記錄進度點 -->
+        <div class="recorded-dots-wrap">
+          <span class="dots-label" id="dots-mode-label">降雨已記：</span>
+          <div class="recorded-dots" id="recorded-dots"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 右上角：微觀粒子放大鏡（預設收合） -->
+    <div id="microscope-widget" class="microscope-widget collapsed">
+      <!-- 收合狀態按鈕 -->
+      <button type="button" id="btn-expand-microscope" class="microscope-fab" aria-expanded="false">
+        <span class="fab-icon">🔍</span>
+        <span class="fab-text">微觀粒子放大鏡</span>
+      </button>
+
+      <!-- 展開狀態卡片 -->
+      <div class="microscope-panel" id="microscope-panel">
+        <div class="micro-header">
+          <div class="micro-title">
+            <span>🔬</span>
+            <span>微觀粒子放大鏡</span>
+          </div>
+          <button type="button" id="btn-collapse-microscope" class="micro-close-btn" title="收合放大鏡">
+            ✕ 收合
+          </button>
+        </div>
+
+        <div class="micro-tabs">
+          <button type="button" id="tab-micro-cycle" class="micro-tab active" data-micro="cycle">
+            🔄 雨雪循環碰併
+          </button>
+          <button type="button" id="tab-micro-ruler" class="micro-tab" data-micro="ruler">
+            📏 測量尺
+          </button>
+        </div>
+
+        <div class="micro-canvas-wrap">
+          <canvas id="micro-canvas" width="336" height="224"></canvas>
+        </div>
+
+        <div class="micro-footer">
+          <p id="micro-caption" class="micro-caption">
+            上升氣流託舉水滴在雲中反覆碰撞合併，變重後降落。
+          </p>
+          <button type="button" id="btn-micro-action" class="micro-action-btn hidden">
+            🎲 重新取樣
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 底部 3D 視角快捷控制列 -->
+    <div class="camera-bar">
+      <button type="button" class="cam-btn active" data-cam="overview">🏞️ 全景</button>
+      <button type="button" class="cam-btn" data-cam="cloud">☁️ 雲層對流</button>
+      <button type="button" class="cam-btn" data-cam="station">🏠 氣象站</button>
+      <button type="button" class="cam-btn" data-cam="puddle">💧 水窪</button>
+      <span class="cam-divider"></span>
+      <button type="button" id="btn-toggle-updraft" class="cam-btn active" title="顯示或隱藏上升對流氣流">
+        ⬆️ 上升氣流
+      </button>
+      <span class="cam-hint">拖曳旋轉 · 縮放</span>
+    </div>
+
+    <!-- 輕量通知 Toast -->
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <!-- ==================== 3. 觀測圖表與數據紀錄彈窗 ==================== -->
+  <div id="charts-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="charts-modal-title">
+    <div class="modal-dialog modal-charts">
+      <div class="modal-header">
+        <div>
+          <h2 id="charts-modal-title">📊 觀測圖表與實驗紀錄</h2>
+          <p class="modal-sub" id="charts-student-info">學生：5K 1號</p>
+        </div>
+        <button type="button" class="modal-close" data-close="charts-modal" aria-label="關閉">✕</button>
+      </div>
+
+      <!-- 兩頁切換（雨點 / 雪花） -->
+      <div class="chart-pages-bar">
+        <div class="page-tabs">
+          <button type="button" id="btn-page-rain" class="page-tab active" data-page="rain">
+            第 1 頁：🌧️ 雨點圖表（16°C）
+            <span id="tab-rain-count" class="tab-count">0</span>
+          </button>
+          <button type="button" id="btn-page-snow" class="page-tab" data-page="snow">
+            第 2 頁：❄️ 雪花圖表（-6°C）
+            <span id="tab-snow-count" class="tab-count">0</span>
+          </button>
+        </div>
+        <div class="page-nav-arrows">
+          <button type="button" id="btn-prev-chart-page" class="btn-outline-sm">◀ 上一頁</button>
+          <span id="page-indicator" class="page-indicator">1 / 2</span>
+          <button type="button" id="btn-next-chart-page" class="btn-outline-sm">下一頁 ▶</button>
+        </div>
+      </div>
+
+      <div class="charts-body">
+        <!-- 左側：Canvas 圖表 -->
+        <div class="chart-stage">
+          <canvas id="observation-chart-canvas" width="1000" height="600"></canvas>
+          <div id="chart-empty-hint" class="chart-empty-hint hidden">
+            尚未記錄本模式的實驗數據。<br />
+            請先調整對流強度（1–10 級）並點擊「📝 記錄此級別數據」！
+          </div>
+        </div>
+
+        <!-- 右側：數據紀錄清單 -->
+        <div class="records-sidebar">
+          <div class="sidebar-top">
+            <h3 id="sidebar-table-title">降雨實驗數據</h3>
+            <button type="button" id="btn-clear-mode-records" class="btn-text-danger">清除本頁</button>
+          </div>
+          <div class="records-table-wrap">
+            <table class="records-table">
+              <thead>
+                <tr>
+                  <th>對流</th>
+                  <th>碰併頻率</th>
+                  <th id="th-diameter">雨點直徑</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="records-tbody"></tbody>
+            </table>
+          </div>
+          <div class="inquiry-tip">
+            💡 <strong>探究提示：</strong>嘗試記錄至少 4–5 個不同的對流強度（例如 1、3、5、7、10 級），觀察長條高度與棒上水滴／雪花大小的變化規律！
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer charts-footer">
+        <div class="footer-left-status">
+          <span id="upload-status-text" class="upload-status"></span>
+        </div>
+        <div class="footer-actions">
+          <button type="button" id="btn-download-png" class="btn-secondary">
+            💾 下載本頁 .PNG
+          </button>
+          <button type="button" id="btn-upload-sheets" class="btn-primary">
+            ☁️ 上載兩頁圖表到 Google Sheets
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 4. 教師後台系統彈窗 ==================== -->
+  <div id="teacher-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="teacher-modal-title">
+    <div class="modal-dialog modal-teacher">
+      <div class="modal-header">
+        <div>
+          <h2 id="teacher-modal-title">👨‍🏫 教師後台系統</h2>
+          <p class="modal-sub">檢視全班同學上載的觀測圖表 PNG，並可放大作課堂解說</p>
+        </div>
+        <button type="button" class="modal-close" data-close="teacher-modal" aria-label="關閉">✕</button>
+      </div>
+
+      <!-- 密碼驗證區 -->
+      <div id="teacher-auth-view" class="teacher-auth-view">
+        <div class="auth-card">
+          <div class="auth-icon">🔐</div>
+          <h3>請輸入教師密碼</h3>
+          <p>解鎖後可查看 5K 及 5C 所有同學上載的實驗圖表</p>
+          <div class="auth-input-row">
+            <input type="password" id="teacher-password-input" placeholder="請輸入密碼" autocomplete="off" />
+            <button type="button" id="btn-teacher-unlock" class="btn-primary">解鎖進入</button>
+          </div>
+          <div id="teacher-auth-error" class="login-error hidden">密碼不正確，請再試一次。</div>
+        </div>
+      </div>
+
+      <!-- 已解鎖：教師後台主內容 -->
+      <div id="teacher-dashboard-view" class="teacher-dashboard-view hidden">
+        <div class="teacher-toolbar">
+          <div class="filter-group">
+            <span class="filter-label">班別：</span>
+            <button type="button" class="filter-chip active" data-filter-class="ALL">全部</button>
+            <button type="button" class="filter-chip" data-filter-class="5K">5K</button>
+            <button type="button" class="filter-chip" data-filter-class="5C">5C</button>
+          </div>
+          <div class="filter-group">
+            <span class="filter-label">圖表：</span>
+            <button type="button" class="filter-chip active" data-filter-chart="ALL">全部圖表</button>
+            <button type="button" class="filter-chip" data-filter-chart="rain">🌧️ 雨點</button>
+            <button type="button" class="filter-chip" data-filter-chart="snow">❄️ 雪花</button>
+          </div>
+          <div class="teacher-toolbar-right">
+            <button type="button" id="btn-teacher-refresh" class="btn-outline-sm">🔄 重新整理</button>
+            <button type="button" id="btn-toggle-gas-config" class="btn-outline-sm">⚙️ Google Sheets 連線設定</button>
+            <a id="link-open-sheet" href="https://docs.google.com/spreadsheets/d/1KVizXLHAxhfVQ42Op3mg7_B44aOaCmH5kAgpyHyovQ0/edit?gid=0#gid=0" target="_blank" rel="noopener" class="btn-outline-sm">
+              📑 開啟試算表
+            </a>
+          </div>
+        </div>
+
+        <!-- Google Sheets 連線設定折疊區 -->
+        <div id="gas-config-drawer" class="gas-config-drawer hidden">
+          <div class="gas-config-row">
+            <label for="gas-url-input"><strong>Google Apps Script Web App 網址：</strong></label>
+            <input type="url" id="gas-url-input" placeholder="https://script.google.com/macros/s/....../exec" />
+            <button type="button" id="btn-save-gas-url" class="btn-primary btn-sm">儲存並測試連線</button>
+          </div>
+          <p class="gas-config-hint">
+            試算表 ID：<code>1KVizXLHAxhfVQ42Op3mg7_B44aOaCmH5kAgpyHyovQ0</code> ｜ 自動建立工作表：<code>5A8_雨雪與對流紀錄</code>。
+            如尚未部署 Web App，請依資料夾內的 <code>SETUP_GOOGLE_SHEETS.md</code> 貼上 <code>google_apps_script.gs</code> 並部署為「任何人皆可存取」。尚未連線雲端前，系統會自動顯示本機紀錄供測試。
+          </p>
+        </div>
+
+        <div id="teacher-status-bar" class="teacher-status-bar">
+          <span id="teacher-count-info">載入中...</span>
+          <span id="teacher-source-badge" class="source-badge">本機儲存</span>
+        </div>
+
+        <!-- 同學 PNG 圖表牆 -->
+        <div id="teacher-gallery" class="teacher-gallery"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 5. 教師放大解說燈箱 (Lightbox + 標註畫筆) ==================== -->
+  <div id="lightbox-modal" class="lightbox-overlay hidden" role="dialog" aria-modal="true">
+    <div class="lightbox-topbar">
+      <div class="lightbox-title-group">
+        <span id="lb-student-badge" class="lb-badge">5K · 12號</span>
+        <span id="lb-chart-title" class="lb-title">雨點觀測圖表（16°C 降雨）</span>
+        <span id="lb-timestamp" class="lb-time"></span>
+      </div>
+
+      <div class="lightbox-controls">
+        <!-- 切換同位同學的雨點/雪花圖表 -->
+        <div class="lb-seg-group">
+          <button type="button" id="lb-switch-rain" class="lb-btn">🌧️ 雨點圖</button>
+          <button type="button" id="lb-switch-snow" class="lb-btn">❄️ 雪花圖</button>
+        </div>
+
+        <!-- 放大縮小 -->
+        <div class="lb-seg-group">
+          <button type="button" id="lb-zoom-out" class="lb-btn" title="縮小">➖</button>
+          <span id="lb-zoom-label" class="lb-zoom-val">100%</span>
+          <button type="button" id="lb-zoom-in" class="lb-btn" title="放大">➕</button>
+          <button type="button" id="lb-zoom-reset" class="lb-btn" title="重設大小">1:1</button>
+        </div>
+
+        <!-- 課堂解說紅筆標註 -->
+        <div class="lb-seg-group">
+          <button type="button" id="lb-pen-toggle" class="lb-btn" title="開啟紅筆圈選講解">✏️ 畫筆解說</button>
+          <button type="button" id="lb-pen-clear" class="lb-btn" title="清除畫筆">🧹 清除</button>
+        </div>
+
+        <button type="button" id="lb-download" class="lb-btn">💾 下載</button>
+        <button type="button" id="lb-close" class="lb-btn lb-close-btn">✕ 關閉</button>
+      </div>
+    </div>
+
+    <div class="lightbox-stage-wrap">
+      <button type="button" id="lb-prev" class="lb-nav-arrow lb-prev" aria-label="上一位同學">‹</button>
+
+      <div id="lb-viewport" class="lb-viewport">
+        <div id="lb-canvas-container" class="lb-canvas-container">
+          <img id="lb-image" alt="學生觀測圖表" draggable="false" />
+          <canvas id="lb-draw-canvas" class="lb-draw-canvas"></canvas>
+        </div>
+      </div>
+
+      <button type="button" id="lb-next" class="lb-nav-arrow lb-next" aria-label="下一位同學">›</button>
+    </div>
+
+    <div id="lb-data-strip" class="lightbox-bottom-strip"></div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="js/config.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/scene3d.js"></script>
+  <script src="js/microscope.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/teacher.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
